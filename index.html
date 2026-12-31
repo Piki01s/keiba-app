@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>副収入＆作業ログダッシュボード v1</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>競馬スコア＆期待値ツール v4.1</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -37,35 +39,42 @@
       padding: 16px;
       margin-bottom: 14px;
     }
-    .panel-title { font-size: 0.95rem; font-weight: bold; color: var(--accent); margin: 0 0 10px; }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-    }
-    .kpi {
-      background: #0f172a;
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .panel-title { font-size: 0.95rem; font-weight: bold; color: var(--accent); margin: 0; }
+    .bias-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .bias-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 999px;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
+      background: #0f172a;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.85rem;
     }
-    .kpi-label { font-size: 0.76rem; color: var(--muted); }
-    .kpi-val { font-size: 1.2rem; font-weight: bold; margin-top: 4px; }
-    .form-grid {
+    .bias-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: bold;
+      border-color: var(--accent);
+    }
+    .form-row {
       display: grid;
-      grid-template-columns: 1fr 1.2fr 1.8fr 1fr 1fr 1.4fr auto;
+      grid-template-columns: 2fr 0.7fr 1fr 0.9fr 0.9fr auto;
       gap: 8px;
     }
-    input, select, button {
+    input, select, textarea, button {
       min-height: 40px;
       padding: 8px 10px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: #0f172a;
       color: var(--text);
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       font-family: inherit;
     }
+    textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.5; }
+    .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
     .btn-primary {
       background: var(--good);
       color: #052e16;
@@ -99,19 +108,41 @@
       font-size: 0.86rem;
     }
     th { color: var(--muted); font-weight: normal; font-size: 0.78rem; }
-    td.left { text-align: left; }
+    td.name { text-align: left; font-weight: bold; }
     .badge {
       display: inline-block;
       padding: 3px 8px;
       border-radius: 999px;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       font-weight: bold;
     }
     .badge-good { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .badge-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
     .badge-bad { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
-    @media (max-width: 820px) {
-      .form-grid { grid-template-columns: 1fr 1fr; }
-      .form-grid .btn-primary { grid-column: span 2; }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .kpi {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); }
+    .kpi-val { font-size: 1.15rem; font-weight: bold; margin-top: 2px; }
+    .note { color: var(--muted); font-size: 0.78rem; margin-top: 8px; }
+    @media (max-width: 720px) {
+      .form-row { grid-template-columns: 1fr 1fr; }
+      .form-row input[name="horseName"], .form-row .btn-primary { grid-column: span 2; }
     }
   </style>
 </head>
@@ -119,200 +150,65 @@
   <div class="container">
     <div class="top-bar">
       <div>
-        <h1>副収入＆作業ログダッシュボード v1</h1>
-        <p class="sub">単一HTML＋localStorage＋CSV/JSON出力（横展開テンプレート）</p>
+        <h1>競馬スコア＆期待値ツール v4.1</h1>
+        <p class="sub">自動補正パーサー・レースプリセット・JSONバックアップ・収支ログ＆CSV出力</p>
       </div>
       <div class="btn-row">
-        <button class="btn-sub" onclick="exportCsv()">CSV書出</button>
         <button class="btn-sub" onclick="exportJson()">JSON書出</button>
-        <button class="btn-sub" onclick="document.getElementById('jsonFile').click()">JSON読込</button>
-        <input type="file" id="jsonFile" accept="application/json" style="display:none;" onchange="importJson(event)" />
-        <button class="btn-warn" onclick="clearAll()">全消去</button>
+        <button class="btn-sub" onclick="document.getElementById('jsonInput').click()">JSON読込</button>
+        <input type="file" id="jsonInput" accept="application/json" style="display:none;" onchange="importJson(event)" />
+        <button class="btn-sub" onclick="resetDemo()">サンプルに戻す</button>
       </div>
     </div>
 
     <div class="panel">
-      <h2 class="panel-title">累計サマリー</h2>
-      <div class="kpi-grid">
-        <div class="kpi"><div class="kpi-label">投資・経費</div><div class="kpi-val" id="kpiCost">0円</div></div>
-        <div class="kpi"><div class="kpi-label">売上・払戻</div><div class="kpi-val" id="kpiRev">0円</div></div>
-        <div class="kpi"><div class="kpi-label">純利益</div><div class="kpi-val" id="kpiProfit">0円</div></div>
-        <div class="kpi"><div class="kpi-label">回収率</div><div class="kpi-val" id="kpiRoi">0.0%</div></div>
+      <div class="panel-head">
+        <h2 class="panel-title">0. レース別プリセット保存・呼出</h2>
+        <div class="btn-row">
+          <input type="text" id="presetName" placeholder="プリセット名（例：有馬記念）" style="min-width:190px;" />
+          <button class="btn-primary" onclick="savePreset()">保存</button>
+          <select id="presetSelect" onchange="loadPreset()">
+            <option value="">保存済みから呼出...</option>
+          </select>
+          <button class="btn-warn" onclick="deletePreset()">削除</button>
+        </div>
       </div>
     </div>
 
     <div class="panel">
-      <h2 class="panel-title">記録を追加</h2>
-      <div class="form-grid">
-        <input type="date" id="date" />
-        <select id="category">
-          <option value="Web開発">Web開発</option>
-          <option value="動画編集">動画編集</option>
-          <option value="物販・出品">物販・出品</option>
-          <option value="競馬・検証">競馬・検証</option>
-          <option value="その他">その他</option>
-        </select>
-        <input type="text" id="title" placeholder="案件名・作業内容" />
-        <input type="number" id="cost" placeholder="経費/投資" min="0" step="100" value="0" />
-        <input type="number" id="rev" placeholder="売上/払戻" min="0" step="100" value="0" />
-        <input type="text" id="memo" placeholder="メモ・学び" />
-        <button class="btn-primary" onclick="addEntry()">追加</button>
+      <div class="panel-head">
+        <h2 class="panel-title">1. 当日のトラックバイアス（複数選択OK）</h2>
+        <div style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--muted);">
+          <label for="temp">温度係数:</label>
+          <select id="temp" onchange="updateTemp()">
+            <option value="8">8（荒れやすい）</option>
+            <option value="12" selected>12（標準）</option>
+            <option value="18">18（本命寄り）</option>
+          </select>
+        </div>
+      </div>
+      <div class="bias-buttons">
+        <button class="bias-btn" data-bias="inner" onclick="toggleBias(this)">内枠有利（1〜3枠 +10）</button>
+        <button class="bias-btn" data-bias="outer" onclick="toggleBias(this)">外枠有利（6〜8枠 +10）</button>
+        <button class="bias-btn" data-bias="front" onclick="toggleBias(this)">前残り（逃げ・先行 +10）</button>
+        <button class="bias-btn" data-bias="closer" onclick="toggleBias(this)">差し有利（差し・追込 +10）</button>
       </div>
     </div>
 
     <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <h2 class="panel-title" style="margin:0;">ログ一覧</h2>
-        <select id="filterCat" onchange="render()">
-          <option value="ALL">すべて表示</option>
-          <option value="Web開発">Web開発</option>
-          <option value="動画編集">動画編集</option>
-          <option value="物販・出品">物販・出品</option>
-          <option value="競馬・検証">競馬・検証</option>
-          <option value="その他">その他</option>
-        </select>
+      <h2 class="panel-title">2. 出馬表テキストの一括取込（自動補正パーサー）</h2>
+      <textarea id="bulkText" placeholder="例：ドウデュース 5枠 差し 85点 2.8倍 / タスティエーラ, 7, 先行, 78, 6.1"></textarea>
+      <div class="actions">
+        <button class="btn-primary" onclick="importBulk(false)">リストに追加取込</button>
+        <button class="btn-sub" onclick="importBulk(true)">既存を消して入替取込</button>
+        <button class="btn-sub" onclick="fillBulkSample()">例文を入れる</button>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>日付</th>
-              <th>区分</th>
-              <th style="text-align:left;">内容</th>
-              <th>経費/投資</th>
-              <th>売上/払戻</th>
-              <th>損益</th>
-              <th style="text-align:left;">メモ</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="body"></tbody>
-        </table>
-      </div>
+      <p class="note" id="parseStatus">全角数字・枠/点/倍の表記揺れ・タブ/カンマ/空白区切りを自動補正します。</p>
     </div>
-  </div>
 
-  <script>
-    const KEY = "side_income_dashboard_v1";
-    const DEFAULT_ITEMS = [
-      { id: 1, date: "2026-12-31", category: "Web開発", title: "競馬スコア＆期待値ツール v4.1 公開", cost: 0, rev: 0, memo: "GitHub + Vercel 連携完了" }
-    ];
-    let items = load();
-
-    function load() {
-      try {
-        const raw = localStorage.getItem(KEY);
-        if (!raw) return [...DEFAULT_ITEMS];
-        const p = JSON.parse(raw);
-        return Array.isArray(p) ? p : [...DEFAULT_ITEMS];
-      } catch {
-        return [...DEFAULT_ITEMS];
-      }
-    }
-
-    function save() {
-      localStorage.setItem(KEY, JSON.stringify(items));
-    }
-
-    function addEntry() {
-      const date = document.getElementById("date").value || new Date().toISOString().slice(0, 10);
-      const category = document.getElementById("category").value;
-      const title = document.getElementById("title").value.trim() || "名称未設定";
-      const cost = Math.max(0, Number(document.getElementById("cost").value) || 0);
-      const rev = Math.max(0, Number(document.getElementById("rev").value) || 0);
-      const memo = document.getElementById("memo").value.trim();
-      items.unshift({ id: Date.now(), date, category, title, cost, rev, memo });
-      document.getElementById("title").value = "";
-      document.getElementById("memo").value = "";
-      save();
-      render();
-    }
-
-    function removeEntry(id) {
-      items = items.filter(x => x.id !== id);
-      save();
-      render();
-    }
-
-    function clearAll() {
-      if (!confirm("すべてのログを削除しますか？")) return;
-      items = [];
-      save();
-      render();
-    }
-
-    function exportCsv() {
-      const rows = [["日付", "区分", "内容", "経費/投資", "売上/払戻", "損益", "メモ"]];
-      items.forEach(x => rows.push([x.date, x.category, x.title, x.cost, x.rev, x.rev - x.cost, x.memo]));
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
-      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "side_income_log_v1.csv";
-      a.click();
-    }
-
-    function exportJson() {
-      const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "side_income_backup_v1.json";
-      a.click();
-    }
-
-    function importJson(ev) {
-      const file = ev.target.files && ev.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || "[]"));
-          if (!Array.isArray(parsed)) throw new Error("invalid");
-          items = parsed;
-          save();
-          render();
-          alert("JSONを復元しました。");
-        } catch {
-          alert("JSON形式が正しくありません。");
-        }
-      };
-      reader.readAsText(file);
-      ev.target.value = "";
-    }
-
-    function render() {
-      const filter = document.getElementById("filterCat").value;
-      const view = filter === "ALL" ? items : items.filter(x => x.category === filter);
-
-      const costSum = view.reduce((s, x) => s + x.cost, 0);
-      const revSum = view.reduce((s, x) => s + x.rev, 0);
-      const profit = revSum - costSum;
-      const roi = costSum > 0 ? ((revSum / costSum) * 100).toFixed(1) : "0.0";
-
-      document.getElementById("kpiCost").textContent = `${costSum.toLocaleString()}円`;
-      document.getElementById("kpiRev").textContent = `${revSum.toLocaleString()}円`;
-      document.getElementById("kpiProfit").textContent = `${profit >= 0 ? "+" : ""}${profit.toLocaleString()}円`;
-      document.getElementById("kpiRoi").textContent = `${roi}%`;
-
-      document.getElementById("body").innerHTML = view.length
-        ? view.map(x => {
-            const p = x.rev - x.cost;
-            return `<tr>
-              <td>${x.date}</td>
-              <td>${x.category}</td>
-              <td class="left"><strong>${x.title}</strong></td>
-              <td>${x.cost.toLocaleString()}円</td>
-              <td>${x.rev.toLocaleString()}円</td>
-              <td><span class="badge ${p >= 0 ? "badge-good" : "badge-bad"}">${p >= 0 ? "+" : ""}${p.toLocaleString()}円</span></td>
-              <td class="left">${x.memo || "-"}</td>
-              <td><button class="btn-sub" style="min-height:30px;padding:4px 8px;" onclick="removeEntry(${x.id})">削除</button></td>
-            </tr>`;
-          }).join("")
-        : `<tr><td colspan="8" style="color:var(--muted);">該当するログはありません</td></tr>`;
-    }
-
-    document.getElementById("date").value = new Date().toISOString().slice(0, 10);
-    render();
-  </script>
-</body>
-</html>
+    <div class="panel">
+      <h2 class="panel-title">3. 出走馬を1頭ずつ追加</h2>
+      <div class="form-row">
+        <input type="text" id="name" name="horseName" placeholder="馬名（例：イクイノックス）" />
+        <select id="gate">
+          <option value="1">1枠</option><option value="2">2枠
