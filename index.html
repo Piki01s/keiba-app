@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>競馬スコア＆期待値ツール v4.2</title>
+  <title>競馬スコア＆期待値ツール v4.3</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -140,6 +140,16 @@
     .kpi-label { font-size: 0.76rem; color: var(--muted); }
     .kpi-val { font-size: 1.15rem; font-weight: bold; margin-top: 2px; }
     .note { color: var(--muted); font-size: 0.78rem; margin-top: 8px; }
+    .health-bar {
+      display: none;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+    }
     @media (max-width: 720px) {
       .form-row { grid-template-columns: 1fr 1fr; }
       .form-row input[name="horseName"], .form-row .btn-primary { grid-column: span 2; }
@@ -150,27 +160,30 @@
   <div class="container">
     <div class="top-bar">
       <div>
-        <h1>競馬スコア＆期待値ツール v4.2</h1>
-        <p class="sub">パーサー誤判定修正・JSON検証・XSS対策・収支ログ日付対応</p>
+        <h1>競馬スコア＆期待値ツール v4.3</h1>
+        <p class="sub">安全版：localStorage破損・要素欠損・部分エラーでも描画が止まらない設計</p>
       </div>
       <div class="btn-row">
-        <button class="btn-sub" onclick="exportJson()">JSON書出</button>
-        <button class="btn-sub" onclick="document.getElementById('jsonInput').click()">JSON読込</button>
+        <button class="btn-sub" type="button" onclick="exportJson()">JSON書出</button>
+        <button class="btn-sub" type="button" onclick="triggerJsonImport()">JSON読込</button>
         <input type="file" id="jsonInput" accept="application/json" style="display:none;" onchange="importJson(event)" />
-        <button class="btn-sub" onclick="resetDemo()">サンプルに戻す</button>
+        <button class="btn-sub" type="button" onclick="resetDemo()">サンプルに戻す</button>
+        <button class="btn-warn" type="button" onclick="repairStorage()">保存領域リセット</button>
       </div>
     </div>
+
+    <div id="healthBar" class="health-bar"></div>
 
     <div class="panel">
       <div class="panel-head">
         <h2 class="panel-title">0. レース別プリセット保存・呼出</h2>
         <div class="btn-row">
           <input type="text" id="presetName" placeholder="プリセット名（例：有馬記念）" style="min-width:190px;" />
-          <button class="btn-primary" onclick="savePreset()">保存</button>
+          <button class="btn-primary" type="button" onclick="savePreset()">保存</button>
           <select id="presetSelect" onchange="loadPreset()">
             <option value="">保存済みから呼出...</option>
           </select>
-          <button class="btn-warn" onclick="deletePreset()">削除</button>
+          <button class="btn-warn" type="button" onclick="deletePreset()">削除</button>
         </div>
       </div>
     </div>
@@ -188,10 +201,10 @@
         </div>
       </div>
       <div class="bias-buttons">
-        <button class="bias-btn" data-bias="inner" onclick="toggleBias(this)">内枠有利（1〜3枠 +10）</button>
-        <button class="bias-btn" data-bias="outer" onclick="toggleBias(this)">外枠有利（6〜8枠 +10）</button>
-        <button class="bias-btn" data-bias="front" onclick="toggleBias(this)">前残り（逃げ・先行 +10）</button>
-        <button class="bias-btn" data-bias="closer" onclick="toggleBias(this)">差し有利（差し・追込 +10）</button>
+        <button class="bias-btn" type="button" data-bias="inner" onclick="toggleBias(this)">内枠有利（1〜3枠 +10）</button>
+        <button class="bias-btn" type="button" data-bias="outer" onclick="toggleBias(this)">外枠有利（6〜8枠 +10）</button>
+        <button class="bias-btn" type="button" data-bias="front" onclick="toggleBias(this)">前残り（逃げ・先行 +10）</button>
+        <button class="bias-btn" type="button" data-bias="closer" onclick="toggleBias(this)">差し有利（差し・追込 +10）</button>
       </div>
     </div>
 
@@ -199,9 +212,9 @@
       <h2 class="panel-title">2. 出馬表テキストの一括取込（自動補正パーサー）</h2>
       <textarea id="bulkText" placeholder="例：ドウデュース 5枠 差し 85点 2.8倍 / タスティエーラ, 7, 先行, 78, 6.1"></textarea>
       <div class="actions">
-        <button class="btn-primary" onclick="importBulk(false)">リストに追加取込</button>
-        <button class="btn-sub" onclick="importBulk(true)">既存を消して入替取込</button>
-        <button class="btn-sub" onclick="fillBulkSample()">例文を入れる</button>
+        <button class="btn-primary" type="button" onclick="importBulk(false)">リストに追加取込</button>
+        <button class="btn-sub" type="button" onclick="importBulk(true)">既存を消して入替取込</button>
+        <button class="btn-sub" type="button" onclick="fillBulkSample()">例文を入れる</button>
       </div>
       <p class="note" id="parseStatus">全角数字・枠/点/倍の単位・カンマ/タブ/空白区切りを優先判定します。</p>
     </div>
@@ -222,7 +235,7 @@
         </select>
         <input type="number" id="baseScore" placeholder="基礎点" min="0" max="100" value="70" />
         <input type="number" id="odds" placeholder="オッズ" step="0.1" min="1.0" value="5.0" />
-        <button class="btn-primary" onclick="addHorse()">追加</button>
+        <button class="btn-primary" type="button" onclick="addHorse()">追加</button>
       </div>
     </div>
 
@@ -276,8 +289,8 @@
       <div class="panel-head">
         <h2 class="panel-title">6. レース履歴・収支ログ</h2>
         <div class="btn-row">
-          <button class="btn-sub" onclick="exportCsv()">CSVダウンロード</button>
-          <button class="btn-warn" onclick="clearLogs()">履歴クリア</button>
+          <button class="btn-sub" type="button" onclick="exportCsv()">CSVダウンロード</button>
+          <button class="btn-warn" type="button" onclick="clearLogs()">履歴クリア</button>
         </div>
       </div>
       <div class="kpi-grid">
@@ -292,7 +305,7 @@
         <input type="number" id="logInvest" placeholder="投資額" step="100" min="0" value="3000" />
         <input type="number" id="logReturn" placeholder="払戻額" step="100" min="0" value="0" />
         <input type="text" id="logMemo" placeholder="メモ（バイアス・反省）" />
-        <button class="btn-primary" onclick="addLog()">記録</button>
+        <button class="btn-primary" type="button" onclick="addLog()">記録</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -315,7 +328,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "keiba_tool_v42_state";
+    const STORAGE_KEY = "keiba_tool_v43_state";
+    const FALLBACK_KEYS = ["keiba_tool_v42_state", "keiba_tool_v41_state"];
     const VALID_STYLES = ["逃げ", "先行", "差し", "追込"];
     const VALID_BIASES = ["inner", "outer", "front", "closer"];
     const DEFAULT_HORSES = [
@@ -324,6 +338,32 @@
       { id: 3, name: "ソールオリエンス", gate: 2, style: "追込", base: 76, odds: 9.4 },
       { id: 4, name: "プラダリア", gate: 1, style: "先行", base: 72, odds: 19.5 }
     ];
+
+    function byId(id) {
+      return document.getElementById(id) || null;
+    }
+
+    function setText(id, text) {
+      const el = byId(id);
+      if (el) el.textContent = String(text);
+    }
+
+    function setHtml(id, html) {
+      const el = byId(id);
+      if (el) el.innerHTML = String(html);
+    }
+
+    function showHealth(msg) {
+      const bar = byId("healthBar");
+      if (!bar) return;
+      if (!msg) {
+        bar.style.display = "none";
+        bar.textContent = "";
+        return;
+      }
+      bar.style.display = "block";
+      bar.textContent = msg;
+    }
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -335,7 +375,34 @@
     }
 
     function todayStr() {
-      return new Date().toISOString().slice(0, 10);
+      try {
+        return new Date().toISOString().slice(0, 10);
+      } catch {
+        return "2026-12-31";
+      }
+    }
+
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    }
+
+    function safeStorageSet(key, val) {
+      try {
+        window.localStorage.setItem(key, val);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function safeStorageRemove(key) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {}
     }
 
     function sanitizeHorse(h, idx) {
@@ -360,329 +427,4 @@
     function sanitizeLog(l, idx) {
       if (!l || typeof l !== "object") return null;
       const rawDate = String(l.date ?? "").trim();
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayStr();
-      const race = String(l.race ?? "名称未設定レース").trim() || "名称未設定レース";
-      const invest = Math.max(0, Number(l.invest) || 0);
-      const ret = Math.max(0, Number(l.ret) || 0);
-      const memo = String(l.memo ?? "").trim();
-      return {
-        id: Number.isFinite(Number(l.id)) ? Number(l.id) : Date.now() + idx,
-        date,
-        race,
-        invest,
-        ret,
-        memo
-      };
-    }
-
-    function sanitizeState(rawObj) {
-      const p = rawObj && typeof rawObj === "object" ? rawObj : {};
-      const bias = Array.isArray(p.bias) ? p.bias.filter(b => VALID_BIASES.includes(b)) : [];
-      const horsesRaw = Array.isArray(p.horses) ? p.horses.map(sanitizeHorse).filter(Boolean) : [];
-      const horses = horsesRaw.length ? horsesRaw : DEFAULT_HORSES.map(h => ({ ...h }));
-      const logs = Array.isArray(p.logs) ? p.logs.map(sanitizeLog).filter(Boolean) : [];
-      const presets = {};
-      if (p.presets && typeof p.presets === "object") {
-        Object.entries(p.presets).forEach(([k, v]) => {
-          const name = String(k ?? "").trim();
-          if (!name || !v || typeof v !== "object") return;
-          const pHorses = Array.isArray(v.horses) ? v.horses.map(sanitizeHorse).filter(Boolean) : [];
-          if (!pHorses.length) return;
-          presets[name] = {
-            bias: Array.isArray(v.bias) ? v.bias.filter(b => VALID_BIASES.includes(b)) : [],
-            horses: pHorses,
-            budget: Math.max(300, Number(v.budget) || 3000),
-            betMode: ["evOnly", "axisFlow", "invOdds"].includes(v.betMode) ? v.betMode : "evOnly",
-            temp: [8, 12, 18].includes(Number(v.temp)) ? Number(v.temp) : 12
-          };
-        });
-      }
-      return {
-        bias,
-        horses,
-        budget: Math.max(300, Number(p.budget) || 3000),
-        betMode: ["evOnly", "axisFlow", "invOdds"].includes(p.betMode) ? p.betMode : "evOnly",
-        temp: [8, 12, 18].includes(Number(p.temp)) ? Number(p.temp) : 12,
-        logs,
-        presets
-      };
-    }
-
-    let state = loadState();
-
-    function normalizeFullWidth(str) {
-      return String(str || "")
-        .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
-        .replace(/ /g, " ")
-        .replace(/[，、／｜]/g, ",")
-        .trim();
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return sanitizeState({});
-        return sanitizeState(JSON.parse(raw));
-      } catch {
-        return sanitizeState({});
-      }
-    }
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function renderPresets() {
-      const sel = document.getElementById("presetSelect");
-      const names = Object.keys(state.presets || {});
-      sel.innerHTML = `<option value="">保存済みから呼出...</option>` +
-        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
-    }
-
-    function savePreset() {
-      const name = document.getElementById("presetName").value.trim() || `レース_${new Date().toLocaleDateString("ja-JP")}`;
-      if (Object.prototype.hasOwnProperty.call(state.presets, name)) {
-        if (!confirm(`プリセット「${name}」はすでに存在します。上書きしますか？`)) return;
-      }
-      state.presets[name] = {
-        bias: [...state.bias],
-        horses: state.horses.map(h => ({ ...h })),
-        budget: state.budget,
-        betMode: state.betMode,
-        temp: state.temp
-      };
-      saveState();
-      renderPresets();
-      document.getElementById("presetSelect").value = name;
-      alert(`プリセット「${name}」を保存しました。`);
-    }
-
-    function loadPreset() {
-      const name = document.getElementById("presetSelect").value;
-      if (!name || !state.presets[name]) return;
-      const pr = state.presets[name];
-      state.bias = [...(pr.bias || [])];
-      state.horses = (pr.horses || DEFAULT_HORSES).map(h => ({ ...h }));
-      state.budget = Number(pr.budget) || 3000;
-      state.betMode = pr.betMode || "evOnly";
-      state.temp = Number(pr.temp) || 12;
-      document.getElementById("presetName").value = name;
-      saveState();
-      syncBiasButtons();
-      render();
-    }
-
-    function deletePreset() {
-      const name = document.getElementById("presetSelect").value;
-      if (!name || !state.presets[name]) return;
-      if (!confirm(`プリセット「${name}」を削除しますか？`)) return;
-      delete state.presets[name];
-      saveState();
-      renderPresets();
-    }
-
-    function exportJson() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "keiba_v42_backup.json";
-      a.click();
-    }
-
-    function importJson(ev) {
-      const file = ev.target.files && ev.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || "{}"));
-          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.horses) || !parsed.horses.length) {
-            throw new Error("invalid");
-          }
-          const next = sanitizeState(parsed);
-          next.presets = { ...state.presets, ...next.presets };
-          state = next;
-          saveState();
-          syncBiasButtons();
-          renderPresets();
-          render();
-          alert("JSONを検証して復元しました。");
-        } catch {
-          alert("JSONファイルの形式が正しくありません。");
-        }
-      };
-      reader.readAsText(file);
-      ev.target.value = "";
-    }
-
-    function updateTemp() {
-      state.temp = Number(document.getElementById("temp").value) || 12;
-      saveState();
-      render();
-    }
-
-    function toggleBias(btn) {
-      const k = btn.dataset.bias;
-      state.bias = state.bias.includes(k) ? state.bias.filter(x => x !== k) : [...state.bias, k];
-      saveState();
-      syncBiasButtons();
-      render();
-    }
-
-    function syncBiasButtons() {
-      document.querySelectorAll(".bias-btn").forEach(b => b.classList.toggle("active", state.bias.includes(b.dataset.bias)));
-      document.getElementById("temp").value = String(state.temp);
-      document.getElementById("betMode").value = state.betMode;
-    }
-
-    function calcAdjusted(h) {
-      let s = h.base;
-      if (state.bias.includes("inner") && h.gate <= 3) s += 10;
-      if (state.bias.includes("outer") && h.gate >= 6) s += 10;
-      if (state.bias.includes("front") && (h.style === "逃げ" || h.style === "先行")) s += 10;
-      if (state.bias.includes("closer") && (h.style === "差し" || h.style === "追込")) s += 10;
-      return s;
-    }
-
-    function fillBulkSample() {
-      document.getElementById("bulkText").value = [
-        "ドウデュース 5枠 差し 85点 2.8倍",
-        "タスティエーラ, 7, 先行, 78, 6.1",
-        "ソールオリエンス\t2枠\t追込\t76点\t9.4倍",
-        "プラダリア，1枠，先行，72，19.5"
-      ].join("\n");
-    }
-
-    function parseLineSmart(rawLine) {
-      const norm = normalizeFullWidth(rawLine);
-      if (!norm) return null;
-
-      const gateMatch = norm.match(/(?:^|[\s,])([1-8])\s*枠(?=$\vert{}[\s,])/) \vert{}\vert{} norm.match(/(?:^\vert{}[\s,])枠\s*([1-8])(?=$|[\s,])/);
-      const styleMatch = norm.match(/(逃げ|先行|差し|追込)/);
-      const oddsMatch = norm.match(/(\d+(?:\.\d+)?)\s*倍/);
-      const baseMatch = norm.match(/(\d+(?:\.\d+)?)\s*点/);
-
-      const tokens = norm.split(/[,\t\s]+/).map(t => t.trim()).filter(Boolean);
-      if (!tokens.length) return null;
-
-      let gate = gateMatch ? Number(gateMatch[1]) : NaN;
-      let style = styleMatch ? styleMatch[1] : "";
-      let base = baseMatch ? Number(baseMatch[1]) : NaN;
-      let odds = oddsMatch ? Number(oddsMatch[1]) : NaN;
-
-      const plainNums = [];
-      let name = "";
-      for (const t of tokens) {
-        if (VALID_STYLES.includes(t)) {
-          if (!style) style = t;
-          continue;
-        }
-        if (/^[1-8]枠$\vert{}^枠[1-8]$/.test(t) || /^\d+(?:\.\d+)?点$/.test(t) \vert{}\vert{} /^\d+(?:\.\d+)?倍$/.test(t)) {
-          continue;
-        }
-        if (/^\d+(?:\.\d+)?$/.test(t)) {
-          plainNums.push({ raw: t, val: Number(t) });
-          continue;
-        }
-        if (!name) name = t;
-      }
-
-      if (Number.isNaN(gate)) {
-        const gIdx = plainNums.findIndex(n => !n.raw.includes(".") && n.val >= 1 && n.val <= 8);
-        if (gIdx !== -1) {
-          gate = plainNums[gIdx].val;
-          plainNums.splice(gIdx, 1);
-        }
-      }
-
-      if (Number.isNaN(base)) {
-        const bIdx = plainNums.findIndex(n => n.val >= 0 && n.val <= 100 && (!n.raw.includes(".") || plainNums.length >= 2));
-        if (bIdx !== -1) {
-          base = plainNums[bIdx].val;
-          plainNums.splice(bIdx, 1);
-        }
-      }
-
-      if (Number.isNaN(odds) && plainNums.length) {
-        const decIdx = plainNums.findIndex(n => n.raw.includes("."));
-        const oIdx = decIdx !== -1 ? decIdx : 0;
-        odds = plainNums[oIdx].val;
-      }
-
-      if (!name || Number.isNaN(gate) || gate < 1 || gate > 8 || Number.isNaN(base) || Number.isNaN(odds) || odds <= 0) {
-        return null;
-      }
-      return {
-        id: Date.now() + Math.random(),
-        name,
-        gate,
-        style: VALID_STYLES.includes(style) ? style : "先行",
-        base: Math.max(0, Math.min(100, base)),
-        odds
-      };
-    }
-
-    function importBulk(replaceExisting) {
-      const lines = document.getElementById("bulkText").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const parsed = [];
-      let skipped = 0;
-      lines.forEach(line => {
-        const item = parseLineSmart(line);
-        if (item) parsed.push(item);
-        else skipped++;
-      });
-      if (!parsed.length) {
-        document.getElementById("parseStatus").textContent = "取り込める行がありませんでした（馬名・枠・基礎点・オッズを確認してください）。";
-        return alert("取り込めるデータがありませんでした。");
-      }
-      state.horses = replaceExisting ? parsed : [...state.horses, ...parsed];
-      document.getElementById("parseStatus").textContent = `${parsed.length}頭を取り込みました（スキップ: ${skipped}行）。`;
-      saveState();
-      render();
-    }
-
-    function addHorse() {
-      const name = document.getElementById("name").value.trim();
-      const gate = Number(document.getElementById("gate").value);
-      const style = document.getElementById("style").value;
-      const base = Number(document.getElementById("baseScore").value);
-      const odds = Number(document.getElementById("odds").value);
-      if (!name || Number.isNaN(base) || Number.isNaN(odds) || odds <= 0) return alert("入力を確認してください");
-      state.horses.push({ id: Date.now(), name, gate, style, base: Math.max(0, Math.min(100, base)), odds });
-      document.getElementById("name").value = "";
-      saveState();
-      render();
-    }
-
-    function removeHorse(id) {
-      if (!confirm("この出走馬を削除しますか？")) return;
-      state.horses = state.horses.filter(h => h.id !== id);
-      if (!state.horses.length) state.horses = DEFAULT_HORSES.map(h => ({ ...h }));
-      saveState();
-      render();
-    }
-
-    function resetDemo() {
-      if (!confirm("出走馬・バイアス・予算をサンプルに戻しますか？（ログとプリセットは保持されます）")) return;
-      state = { ...state, bias: [], horses: DEFAULT_HORSES.map(h => ({ ...h })), budget: 3000, betMode: "evOnly", temp: 12 };
-      saveState();
-      syncBiasButtons();
-      render();
-    }
-
-    function allocate100(items, budget) {
-      if (!items.length) return [];
-      const units = Math.floor(budget / 100);
-      const totalW = items.reduce((s, x) => s + x.weight, 0) || 1;
-      const alloc = items.map(x => Math.max(1, Math.floor((units * x.weight) / totalW)) * 100);
-      let diff = budget - alloc.reduce((s, v) => s + v, 0);
-      let i = 0;
-      while (diff !== 0 && i < 500) {
-        if (diff > 0) {
-          alloc[i % alloc.length] += 100;
-          diff -= 100;
-        } else {
-          const idx = alloc.findIndex(v => v >= 200);
-          if (idx === -1) break;
-          alloc[idx] -= 100;
-          diff += 1
+      const date
