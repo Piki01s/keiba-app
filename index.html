@@ -3,9 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>競馬スコア＆期待値ツール v4</title>
+  <title>副収入＆作業ログダッシュボード v1</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -31,7 +29,7 @@
     .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
     h1 { font-size: 1.45rem; margin: 0 0 4px; }
     p.sub { color: var(--muted); font-size: 0.85rem; margin: 0; }
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .panel {
       background: var(--card);
       border: 1px solid var(--border);
@@ -39,42 +37,35 @@
       padding: 16px;
       margin-bottom: 14px;
     }
-    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    .panel-title { font-size: 0.95rem; font-weight: bold; color: var(--accent); margin: 0; }
-    .bias-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-    .bias-btn {
-      min-height: 40px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #0f172a;
-      color: var(--text);
-      cursor: pointer;
-      font-size: 0.85rem;
-    }
-    .bias-btn.active {
-      background: var(--accent);
-      color: #0f172a;
-      font-weight: bold;
-      border-color: var(--accent);
-    }
-    .form-row {
+    .panel-title { font-size: 0.95rem; font-weight: bold; color: var(--accent); margin: 0 0 10px; }
+    .kpi-grid {
       display: grid;
-      grid-template-columns: 2fr 0.7fr 1fr 0.9fr 0.9fr auto;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .kpi {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); }
+    .kpi-val { font-size: 1.2rem; font-weight: bold; margin-top: 4px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1.8fr 1fr 1fr 1.4fr auto;
       gap: 8px;
     }
-    input, select, textarea, button {
+    input, select, button {
       min-height: 40px;
       padding: 8px 10px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: #0f172a;
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-family: inherit;
     }
-    textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.5; }
-    .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
     .btn-primary {
       background: var(--good);
       color: #052e16;
@@ -108,41 +99,19 @@
       font-size: 0.86rem;
     }
     th { color: var(--muted); font-weight: normal; font-size: 0.78rem; }
-    td.name { text-align: left; font-weight: bold; }
+    td.left { text-align: left; }
     .badge {
       display: inline-block;
       padding: 3px 8px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: bold;
     }
     .badge-good { background: rgba(34, 197, 94, 0.18); color: #86efac; }
-    .badge-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
     .badge-bad { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
-    .controls-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .kpi {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-    .kpi-label { font-size: 0.76rem; color: var(--muted); }
-    .kpi-val { font-size: 1.15rem; font-weight: bold; margin-top: 2px; }
-    .note { color: var(--muted); font-size: 0.78rem; margin-top: 8px; }
-    @media (max-width: 720px) {
-      .form-row { grid-template-columns: 1fr 1fr; }
-      .form-row input[name="horseName"], .form-row .btn-primary { grid-column: span 2; }
+    @media (max-width: 820px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .form-grid .btn-primary { grid-column: span 2; }
     }
   </style>
 </head>
@@ -150,432 +119,199 @@
   <div class="container">
     <div class="top-bar">
       <div>
-        <h1>競馬スコア＆期待値ツール v4</h1>
-        <p class="sub">ソフトマックス勝率・見送り判定・馬券種別配分・収支ログ＆CSV出力</p>
+        <h1>副収入＆作業ログダッシュボード v1</h1>
+        <p class="sub">単一HTML＋localStorage＋CSV/JSON出力（横展開テンプレート）</p>
       </div>
       <div class="btn-row">
-        <button class="btn-sub" onclick="resetDemo()">サンプルに戻す</button>
+        <button class="btn-sub" onclick="exportCsv()">CSV書出</button>
+        <button class="btn-sub" onclick="exportJson()">JSON書出</button>
+        <button class="btn-sub" onclick="document.getElementById('jsonFile').click()">JSON読込</button>
+        <input type="file" id="jsonFile" accept="application/json" style="display:none;" onchange="importJson(event)" />
+        <button class="btn-warn" onclick="clearAll()">全消去</button>
       </div>
     </div>
 
     <div class="panel">
-      <div class="panel-head">
-        <h2 class="panel-title">1. 当日のトラックバイアス（複数選択OK）</h2>
-        <div style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--muted);">
-          <label for="temp">温度係数:</label>
-          <select id="temp" onchange="updateTemp()">
-            <option value="8">8（荒れやすい）</option>
-            <option value="12" selected>12（標準）</option>
-            <option value="18">18（本命寄り）</option>
-          </select>
-        </div>
-      </div>
-      <div class="bias-buttons">
-        <button class="bias-btn" data-bias="inner" onclick="toggleBias(this)">内枠有利（1〜3枠 +10）</button>
-        <button class="bias-btn" data-bias="outer" onclick="toggleBias(this)">外枠有利（6〜8枠 +10）</button>
-        <button class="bias-btn" data-bias="front" onclick="toggleBias(this)">前残り（逃げ・先行 +10）</button>
-        <button class="bias-btn" data-bias="closer" onclick="toggleBias(this)">差し有利（差し・追込 +10）</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2 class="panel-title">2. 出馬表テキストの一括取込</h2>
-      <textarea id="bulkText" placeholder="ドウデュース, 5, 差し, 85, 2.8"></textarea>
-      <div class="actions">
-        <button class="btn-primary" onclick="importBulk(false)">リストに追加取込</button>
-        <button class="btn-sub" onclick="importBulk(true)">既存を消して入替取込</button>
-        <button class="btn-sub" onclick="fillBulkSample()">例文を入れる</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2 class="panel-title">3. 出走馬を1頭ずつ追加</h2>
-      <div class="form-row">
-        <input type="text" id="name" name="horseName" placeholder="馬名（例：イクイノックス）" />
-        <select id="gate">
-          <option value="1">1枠</option><option value="2">2枠</option>
-          <option value="3">3枠</option><option value="4">4枠</option>
-          <option value="5">5枠</option><option value="6">6枠</option>
-          <option value="7">7枠</option><option value="8">8枠</option>
-        </select>
-        <select id="style">
-          <option value="逃げ">逃げ</option><option value="先行">先行</option>
-          <option value="差し">差し</option><option value="追込">追込</option>
-        </select>
-        <input type="number" id="baseScore" placeholder="基礎点" min="0" max="100" value="70" />
-        <input type="number" id="odds" placeholder="オッズ" step="0.1" min="1.0" value="5.0" />
-        <button class="btn-primary" onclick="addHorse()">追加</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">
-        <h2 class="panel-title">4. 推定勝率＆期待値ランキング</h2>
-        <span id="verdictBadge" class="badge badge-good">勝負可</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>印</th>
-              <th style="text-align:left;">馬名</th>
-              <th>枠</th>
-              <th>脚質</th>
-              <th>基礎点</th>
-              <th>補正後</th>
-              <th>推定勝率</th>
-              <th>複勝目安</th>
-              <th>オッズ</th>
-              <th>単勝EV</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="tableBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2 class="panel-title">5. 馬券種別ごとの資金配分（100円単位）</h2>
-      <div class="controls-grid">
-        <div>
-          <label for="budget" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">予算（円）</label>
-          <input type="number" id="budget" value="3000" step="100" min="300" style="width:100%;" onchange="render()" />
-        </div>
-        <div>
-          <label for="betMode" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">配分ルール</label>
-          <select id="betMode" style="width:100%;" onchange="render()">
-            <option value="evOnly">EV 1.0以上のみ投資（推奨）</option>
-            <option value="axisFlow">本命軸（50%）＋相手流し（上位3頭）</option>
-            <option value="invOdds">上位3頭・逆オッズ按分</option>
-          </select>
-        </div>
-      </div>
-      <div id="budgetResult" style="line-height:1.8;font-size:0.9rem;"></div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">
-        <h2 class="panel-title">6. レース履歴・収支ログ</h2>
-        <div class="btn-row">
-          <button class="btn-sub" onclick="exportCsv()">CSVダウンロード</button>
-          <button class="btn-warn" onclick="clearLogs()">履歴クリア</button>
-        </div>
-      </div>
+      <h2 class="panel-title">累計サマリー</h2>
       <div class="kpi-grid">
-        <div class="kpi"><div class="kpi-label">累計投資</div><div class="kpi-val" id="kpiInvest">0円</div></div>
-        <div class="kpi"><div class="kpi-label">累計払戻</div><div class="kpi-val" id="kpiReturn">0円</div></div>
-        <div class="kpi"><div class="kpi-label">損益</div><div class="kpi-val" id="kpiProfit">0円</div></div>
+        <div class="kpi"><div class="kpi-label">投資・経費</div><div class="kpi-val" id="kpiCost">0円</div></div>
+        <div class="kpi"><div class="kpi-label">売上・払戻</div><div class="kpi-val" id="kpiRev">0円</div></div>
+        <div class="kpi"><div class="kpi-label">純利益</div><div class="kpi-val" id="kpiProfit">0円</div></div>
         <div class="kpi"><div class="kpi-label">回収率</div><div class="kpi-val" id="kpiRoi">0.0%</div></div>
       </div>
-      <div class="form-row" style="grid-template-columns:2fr 1fr 1fr 1.5fr auto;margin-bottom:10px;">
-        <input type="text" id="raceName" placeholder="レース名（例：有馬記念）" />
-        <input type="number" id="logInvest" placeholder="投資額" step="100" min="0" value="3000" />
-        <input type="number" id="logReturn" placeholder="払戻額" step="100" min="0" value="0" />
-        <input type="text" id="logMemo" placeholder="メモ（バイアス・反省）" />
-        <button class="btn-primary" onclick="addLog()">記録</button>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title">記録を追加</h2>
+      <div class="form-grid">
+        <input type="date" id="date" />
+        <select id="category">
+          <option value="Web開発">Web開発</option>
+          <option value="動画編集">動画編集</option>
+          <option value="物販・出品">物販・出品</option>
+          <option value="競馬・検証">競馬・検証</option>
+          <option value="その他">その他</option>
+        </select>
+        <input type="text" id="title" placeholder="案件名・作業内容" />
+        <input type="number" id="cost" placeholder="経費/投資" min="0" step="100" value="0" />
+        <input type="number" id="rev" placeholder="売上/払戻" min="0" step="100" value="0" />
+        <input type="text" id="memo" placeholder="メモ・学び" />
+        <button class="btn-primary" onclick="addEntry()">追加</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 class="panel-title" style="margin:0;">ログ一覧</h2>
+        <select id="filterCat" onchange="render()">
+          <option value="ALL">すべて表示</option>
+          <option value="Web開発">Web開発</option>
+          <option value="動画編集">動画編集</option>
+          <option value="物販・出品">物販・出品</option>
+          <option value="競馬・検証">競馬・検証</option>
+          <option value="その他">その他</option>
+        </select>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th style="text-align:left;">レース</th>
-              <th>投資</th>
-              <th>払戻</th>
+              <th>日付</th>
+              <th>区分</th>
+              <th style="text-align:left;">内容</th>
+              <th>経費/投資</th>
+              <th>売上/払戻</th>
               <th>損益</th>
               <th style="text-align:left;">メモ</th>
               <th></th>
             </tr>
           </thead>
-          <tbody id="logBody"></tbody>
+          <tbody id="body"></tbody>
         </table>
       </div>
-      <p class="note">※ 簡易シミュレーションです。実際の購入時はオッズ変動と馬券種別の最低購入単位を確認してください。</p>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = "keiba_tool_v4_state";
-    const VALID_STYLES = ["逃げ", "先行", "差し", "追込"];
-    const DEFAULT_HORSES = [
-      { id: 1, name: "ドウデュース", gate: 5, style: "差し", base: 85, odds: 2.8 },
-      { id: 2, name: "タスティエーラ", gate: 7, style: "先行", base: 78, odds: 6.1 },
-      { id: 3, name: "ソールオリエンス", gate: 2, style: "追込", base: 76, odds: 9.4 },
-      { id: 4, name: "プラダリア", gate: 1, style: "先行", base: 72, odds: 19.5 }
+    const KEY = "side_income_dashboard_v1";
+    const DEFAULT_ITEMS = [
+      { id: 1, date: "2026-12-31", category: "Web開発", title: "競馬スコア＆期待値ツール v4.1 公開", cost: 0, rev: 0, memo: "GitHub + Vercel 連携完了" }
     ];
+    let items = load();
 
-    let state = loadState();
-
-    function loadState() {
+    function load() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { bias: [], horses: DEFAULT_HORSES, budget: 3000, betMode: "evOnly", temp: 12, logs: [] };
+        const raw = localStorage.getItem(KEY);
+        if (!raw) return [...DEFAULT_ITEMS];
         const p = JSON.parse(raw);
-        return {
-          bias: Array.isArray(p.bias) ? p.bias : [],
-          horses: Array.isArray(p.horses) && p.horses.length ? p.horses : DEFAULT_HORSES,
-          budget: Number(p.budget) || 3000,
-          betMode: p.betMode || "evOnly",
-          temp: Number(p.temp) || 12,
-          logs: Array.isArray(p.logs) ? p.logs : []
-        };
+        return Array.isArray(p) ? p : [...DEFAULT_ITEMS];
       } catch {
-        return { bias: [], horses: DEFAULT_HORSES, budget: 3000, betMode: "evOnly", temp: 12, logs: [] };
+        return [...DEFAULT_ITEMS];
       }
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(items));
     }
 
-    function updateTemp() {
-      state.temp = Number(document.getElementById("temp").value) || 12;
-      saveState();
+    function addEntry() {
+      const date = document.getElementById("date").value || new Date().toISOString().slice(0, 10);
+      const category = document.getElementById("category").value;
+      const title = document.getElementById("title").value.trim() || "名称未設定";
+      const cost = Math.max(0, Number(document.getElementById("cost").value) || 0);
+      const rev = Math.max(0, Number(document.getElementById("rev").value) || 0);
+      const memo = document.getElementById("memo").value.trim();
+      items.unshift({ id: Date.now(), date, category, title, cost, rev, memo });
+      document.getElementById("title").value = "";
+      document.getElementById("memo").value = "";
+      save();
       render();
     }
 
-    function toggleBias(btn) {
-      const k = btn.dataset.bias;
-      state.bias = state.bias.includes(k) ? state.bias.filter(x => x !== k) : [...state.bias, k];
-      saveState();
-      syncBiasButtons();
+    function removeEntry(id) {
+      items = items.filter(x => x.id !== id);
+      save();
       render();
     }
 
-    function syncBiasButtons() {
-      document.querySelectorAll(".bias-btn").forEach(b => b.classList.toggle("active", state.bias.includes(b.dataset.bias)));
-      document.getElementById("temp").value = String(state.temp);
-      document.getElementById("betMode").value = state.betMode;
-    }
-
-    function calcAdjusted(h) {
-      let s = h.base;
-      if (state.bias.includes("inner") && h.gate <= 3) s += 10;
-      if (state.bias.includes("outer") && h.gate >= 6) s += 10;
-      if (state.bias.includes("front") && (h.style === "逃げ" || h.style === "先行")) s += 10;
-      if (state.bias.includes("closer") && (h.style === "差し" || h.style === "追込")) s += 10;
-      return s;
-    }
-
-    function fillBulkSample() {
-      document.getElementById("bulkText").value = [
-        "ドウデュース, 5, 差し, 85, 2.8",
-        "タスティエーラ, 7, 先行, 78, 6.1",
-        "ソールオリエンス, 2, 追込, 76, 9.4",
-        "プラダリア, 1, 先行, 72, 19.5"
-      ].join("\n");
-    }
-
-    function importBulk(replaceExisting) {
-      const lines = document.getElementById("bulkText").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const parsed = [];
-      lines.forEach((line, idx) => {
-        const parts = line.split(/[,\t/／、]+|\s+/).map(s => s.replace(/枠$/, "").trim()).filter(Boolean);
-        if (parts.length < 5) return;
-        const gate = Number(parts[1]);
-        const base = Number(parts[3]);
-        const odds = Number(parts[4]);
-        if (!parts[0] || gate < 1 || gate > 8 || isNaN(base) || isNaN(odds) || odds <= 0) return;
-        parsed.push({
-          id: Date.now() + idx + Math.random(),
-          name: parts[0],
-          gate,
-          style: VALID_STYLES.includes(parts[2]) ? parts[2] : "先行",
-          base: Math.max(0, Math.min(100, base)),
-          odds
-        });
-      });
-      if (!parsed.length) return alert("取り込めるデータがありませんでした。");
-      state.horses = replaceExisting ? parsed : [...state.horses, ...parsed];
-      saveState();
+    function clearAll() {
+      if (!confirm("すべてのログを削除しますか？")) return;
+      items = [];
+      save();
       render();
-    }
-
-    function addHorse() {
-      const name = document.getElementById("name").value.trim();
-      const gate = Number(document.getElementById("gate").value);
-      const style = document.getElementById("style").value;
-      const base = Number(document.getElementById("baseScore").value);
-      const odds = Number(document.getElementById("odds").value);
-      if (!name || isNaN(base) || isNaN(odds) || odds <= 0) return alert("入力を確認してください");
-      state.horses.push({ id: Date.now(), name, gate, style, base, odds });
-      document.getElementById("name").value = "";
-      saveState();
-      render();
-    }
-
-    function removeHorse(id) {
-      state.horses = state.horses.filter(h => h.id !== id);
-      if (!state.horses.length) state.horses = [...DEFAULT_HORSES];
-      saveState();
-      render();
-    }
-
-    function resetDemo() {
-      state = { bias: [], horses: [...DEFAULT_HORSES], budget: 3000, betMode: "evOnly", temp: 12, logs: state.logs };
-      saveState();
-      syncBiasButtons();
-      render();
-    }
-
-    function allocate100(items, budget) {
-      if (!items.length) return [];
-      const units = Math.floor(budget / 100);
-      const totalW = items.reduce((s, x) => s + x.weight, 0) || 1;
-      const alloc = items.map(x => Math.max(1, Math.floor((units * x.weight) / totalW)) * 100);
-      let diff = budget - alloc.reduce((s, v) => s + v, 0);
-      let i = 0;
-      while (diff !== 0 && i < 200) {
-        if (diff > 0) { alloc[i % alloc.length] += 100; diff -= 100; }
-        else if (alloc[i % alloc.length] > 100) { alloc[i % alloc.length] -= 100; diff += 100; }
-        else break;
-        i++;
-      }
-      return alloc;
-    }
-
-    function renderBudget(scored) {
-      const budget = Math.max(300, Number(document.getElementById("budget").value) || 3000);
-      const mode = document.getElementById("betMode").value;
-      state.budget = budget;
-      state.betMode = mode;
-      saveState();
-
-      const out = document.getElementById("budgetResult");
-      if (mode === "evOnly") {
-        const targets = scored.filter(h => h.ev >= 1.0).slice(0, 3);
-        if (!targets.length) {
-          out.innerHTML = `<span class="badge badge-warn">見送り推奨</span> 期待値1.0以上の馬がないため、今回は投資0円を推奨します。`;
-          return;
-        }
-        const alloc = allocate100(targets.map(h => ({ weight: Math.max(0.1, h.ev - 0.8) })), budget);
-        out.innerHTML = targets.map((h, i) => `<div>・${h.name}（EV ${h.ev.toFixed(2)} / ${h.odds.toFixed(1)}倍）：<strong>${alloc[i].toLocaleString()}円</strong></div>`).join("");
-        return;
-      }
-
-      if (mode === "axisFlow") {
-        const top3 = scored.slice(0, 3);
-        if (top3.length < 3) return;
-        const axisBudget = Math.max(100, Math.round((budget * 0.5) / 100) * 100);
-        const rem = Math.max(200, budget - axisBudget);
-        const flowAlloc = allocate100(top3.slice(1).map(h => ({ weight: 1 / Math.max(1.1, h.odds) })), rem);
-        out.innerHTML = [
-          `<div>・本命軸 ${top3[0].name}（単勝/複勝目安）：<strong>${axisBudget.toLocaleString()}円</strong></div>`,
-          `<div>・相手流し ${top3[1].name}：<strong>${flowAlloc[0].toLocaleString()}円</strong></div>`,
-          `<div>・相手流し ${top3[2].name}：<strong>${flowAlloc[1].toLocaleString()}円</strong></div>`
-        ].join("");
-        return;
-      }
-
-      const top3 = scored.slice(0, 3);
-      const alloc = allocate100(top3.map(h => ({ weight: 1 / Math.max(1.1, h.odds) })), budget);
-      out.innerHTML = top3.map((h, i) => `<div>・${h.name}（${h.odds.toFixed(1)}倍）：<strong>${alloc[i].toLocaleString()}円</strong>（目安 ${Math.round(alloc[i] * h.odds).toLocaleString()}円）</div>`).join("");
-    }
-
-    function addLog() {
-      const race = document.getElementById("raceName").value.trim() || "名称未設定レース";
-      const invest = Math.max(0, Number(document.getElementById("logInvest").value) || 0);
-      const ret = Math.max(0, Number(document.getElementById("logReturn").value) || 0);
-      const memo = document.getElementById("logMemo").value.trim();
-      state.logs.unshift({ id: Date.now(), race, invest, ret, memo });
-      document.getElementById("raceName").value = "";
-      document.getElementById("logMemo").value = "";
-      saveState();
-      renderLogs();
-    }
-
-    function removeLog(id) {
-      state.logs = state.logs.filter(l => l.id !== id);
-      saveState();
-      renderLogs();
-    }
-
-    function clearLogs() {
-      if (!confirm("収支ログをすべて削除しますか？")) return;
-      state.logs = [];
-      saveState();
-      renderLogs();
     }
 
     function exportCsv() {
-      const rows = [["レース", "投資", "払戻", "損益", "メモ"]];
-      state.logs.forEach(l => rows.push([l.race, l.invest, l.ret, l.ret - l.invest, l.memo]));
+      const rows = [["日付", "区分", "内容", "経費/投資", "売上/払戻", "損益", "メモ"]];
+      items.forEach(x => rows.push([x.date, x.category, x.title, x.cost, x.rev, x.rev - x.cost, x.memo]));
       const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "keiba_logs_v4.csv";
+      a.download = "side_income_log_v1.csv";
       a.click();
     }
 
-    function renderLogs() {
-      const totalInv = state.logs.reduce((s, l) => s + l.invest, 0);
-      const totalRet = state.logs.reduce((s, l) => s + l.ret, 0);
-      const profit = totalRet - totalInv;
-      const roi = totalInv > 0 ? ((totalRet / totalInv) * 100).toFixed(1) : "0.0";
+    function exportJson() {
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "side_income_backup_v1.json";
+      a.click();
+    }
 
-      document.getElementById("kpiInvest").textContent = `${totalInv.toLocaleString()}円`;
-      document.getElementById("kpiReturn").textContent = `${totalRet.toLocaleString()}円`;
-      document.getElementById("kpiProfit").textContent = `${profit >= 0 ? "+" : ""}${profit.toLocaleString()}円`;
-      document.getElementById("kpiRoi").textContent = `${roi}%`;
-
-      document.getElementById("logBody").innerHTML = state.logs.length
-        ? state.logs.map(l => {
-            const p = l.ret - l.invest;
-            return `<tr>
-              <td class="name">${l.race}</td>
-              <td>${l.invest.toLocaleString()}円</td>
-              <td>${l.ret.toLocaleString()}円</td>
-              <td><span class="badge ${p >= 0 ? 'badge-good' : 'badge-bad'}">${p >= 0 ? "+" : ""}${p.toLocaleString()}円</span></td>
-              <td style="text-align:left;">${l.memo || "-"}</td>
-              <td><button class="btn-sub" style="min-height:30px;padding:4px 8px;" onclick="removeLog(${l.id})">削除</button></td>
-            </tr>`;
-          }).join("")
-        : `<tr><td colspan="6" style="color:var(--muted);">まだ履歴はありません</td></tr>`;
+    function importJson(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "[]"));
+          if (!Array.isArray(parsed)) throw new Error("invalid");
+          items = parsed;
+          save();
+          render();
+          alert("JSONを復元しました。");
+        } catch {
+          alert("JSON形式が正しくありません。");
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = "";
     }
 
     function render() {
-      document.getElementById("budget").value = state.budget;
-      const temp = Math.max(4, state.temp || 12);
-      const scored = state.horses.map(h => ({ ...h, adj: calcAdjusted(h) }));
-      const maxAdj = Math.max(...scored.map(h => h.adj));
-      const exps = scored.map(h => Math.exp((h.adj - maxAdj) / temp));
-      const expSum = exps.reduce((s, v) => s + v, 0) || 1;
+      const filter = document.getElementById("filterCat").value;
+      const view = filter === "ALL" ? items : items.filter(x => x.category === filter);
 
-      scored.forEach((h, i) => {
-        h.winProb = exps[i] / expSum;
-        h.placeProb = Math.min(0.92, h.winProb * 2.35);
-        h.ev = h.winProb * h.odds;
-      });
-      scored.sort((a, b) => b.adj - a.adj);
+      const costSum = view.reduce((s, x) => s + x.cost, 0);
+      const revSum = view.reduce((s, x) => s + x.rev, 0);
+      const profit = revSum - costSum;
+      const roi = costSum > 0 ? ((revSum / costSum) * 100).toFixed(1) : "0.0";
 
-      const hasValue = scored.some(h => h.ev >= 1.0);
-      const verdict = document.getElementById("verdictBadge");
-      verdict.textContent = hasValue ? "勝負可（EV1.0以上あり）" : "見送り推奨";
-      verdict.className = `badge ${hasValue ? "badge-good" : "badge-warn"}`;
+      document.getElementById("kpiCost").textContent = `${costSum.toLocaleString()}円`;
+      document.getElementById("kpiRev").textContent = `${revSum.toLocaleString()}円`;
+      document.getElementById("kpiProfit").textContent = `${profit >= 0 ? "+" : ""}${profit.toLocaleString()}円`;
+      document.getElementById("kpiRoi").textContent = `${roi}%`;
 
-      const marks = ["◎", "○", "▲", "△", "☆"];
-      document.getElementById("tableBody").innerHTML = scored.map((h, i) => `
-        <tr>
-          <td><strong>${marks[i] || ""}</strong></td>
-          <td class="name">${h.name}</td>
-          <td>${h.gate}枠</td>
-          <td>${h.style}</td>
-          <td>${h.base}</td>
-          <td><strong>${h.adj}</strong></td>
-          <td>${(h.winProb * 100).toFixed(1)}%</td>
-          <td>${(h.placeProb * 100).toFixed(1)}%</td>
-          <td>${h.odds.toFixed(1)}</td>
-          <td><span class="badge ${h.ev >= 1.0 ? "badge-good" : "badge-bad"}">${h.ev.toFixed(2)}</span></td>
-          <td><button class="btn-sub" style="min-height:30px;padding:4px 8px;" onclick="removeHorse(${h.id})">削除</button></td>
-        </tr>
-      `).join("");
-
-      renderBudget(scored);
-      renderLogs();
+      document.getElementById("body").innerHTML = view.length
+        ? view.map(x => {
+            const p = x.rev - x.cost;
+            return `<tr>
+              <td>${x.date}</td>
+              <td>${x.category}</td>
+              <td class="left"><strong>${x.title}</strong></td>
+              <td>${x.cost.toLocaleString()}円</td>
+              <td>${x.rev.toLocaleString()}円</td>
+              <td><span class="badge ${p >= 0 ? "badge-good" : "badge-bad"}">${p >= 0 ? "+" : ""}${p.toLocaleString()}円</span></td>
+              <td class="left">${x.memo || "-"}</td>
+              <td><button class="btn-sub" style="min-height:30px;padding:4px 8px;" onclick="removeEntry(${x.id})">削除</button></td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="8" style="color:var(--muted);">該当するログはありません</td></tr>`;
     }
 
-    syncBiasButtons();
+    document.getElementById("date").value = new Date().toISOString().slice(0, 10);
     render();
   </script>
 </body>
