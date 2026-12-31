@@ -427,4 +427,566 @@
     function sanitizeLog(l, idx) {
       if (!l || typeof l !== "object") return null;
       const rawDate = String(l.date ?? "").trim();
-      const date
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayStr();
+      const race = String(l.race ?? "名称未設定レース").trim() || "名称未設定レース";
+      const invest = Math.max(0, Number(l.invest) || 0);
+      const ret = Math.max(0, Number(l.ret) || 0);
+      const memo = String(l.memo ?? "").trim();
+      return {
+        id: Number.isFinite(Number(l.id)) ? Number(l.id) : Date.now() + idx,
+        date,
+        race,
+        invest,
+        ret,
+        memo
+      };
+    }
+
+    function sanitizeState(rawObj) {
+      const p = rawObj && typeof rawObj === "object" ? rawObj : {};
+      const bias = Array.isArray(p.bias) ? p.bias.filter(b => VALID_BIASES.includes(b)) : [];
+      const horsesRaw = Array.isArray(p.horses) ? p.horses.map(sanitizeHorse).filter(Boolean) : [];
+      const horses = horsesRaw.length ? horsesRaw : DEFAULT_HORSES.map(h => ({ ...h }));
+      const logs = Array.isArray(p.logs) ? p.logs.map(sanitizeLog).filter(Boolean) : [];
+      const presets = {};
+      if (p.presets && typeof p.presets === "object") {
+        Object.entries(p.presets).forEach(([k, v]) => {
+          const name = String(k ?? "").trim();
+          if (!name || !v || typeof v !== "object") return;
+          const pHorses = Array.isArray(v.horses) ? v.horses.map(sanitizeHorse).filter(Boolean) : [];
+          if (!pHorses.length) return;
+          presets[name] = {
+            bias: Array.isArray(v.bias) ? v.bias.filter(b => VALID_BIASES.includes(b)) : [],
+            horses: pHorses,
+            budget: Math.max(300, Number(v.budget) || 3000),
+            betMode: ["evOnly", "axisFlow", "invOdds"].includes(v.betMode) ? v.betMode : "evOnly",
+            temp: [8, 12, 18].includes(Number(v.temp)) ? Number(v.temp) : 12
+          };
+        });
+      }
+      return {
+        bias,
+        horses,
+        budget: Math.max(300, Number(p.budget) || 3000),
+        betMode: ["evOnly", "axisFlow", "invOdds"].includes(p.betMode) ? p.betMode : "evOnly",
+        temp: [8, 12, 18].includes(Number(p.temp)) ? Number(p.temp) : 12,
+        logs,
+        presets
+      };
+    }
+
+    function loadState() {
+      const keys = [STORAGE_KEY, ...FALLBACK_KEYS];
+      for (const k of keys) {
+        const raw = safeStorageGet(k);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            return sanitizeState(parsed);
+          }
+        } catch {
+          // 破損キーはスキップして次へフォールバック
+        }
+      }
+      return sanitizeState({});
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(state));
+      if (!ok) {
+        showHealth("注意：ブラウザの保存領域にアクセスできないため、この画面内のみで動作しています。");
+      }
+    }
+
+    function repairStorage() {
+      if (!confirm("保存領域（v4.3 / v4.2 / v4.1）をリセットして初期状態に戻しますか？")) return;
+      [STORAGE_KEY, ...FALLBACK_KEYS].forEach(safeStorageRemove);
+      state = sanitizeState({});
+      showHealth("");
+      syncBiasButtons();
+      renderPresets();
+      render();
+    }
+
+    function normalizeFullWidth(str) {
+      return String(str || "")
+        .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+        .replace(/ /g, " ")
+        .replace(/[，、／｜]/g, ",")
+        .trim();
+    }
+
+    function renderPresets() {
+      try {
+        const sel = byId("presetSelect");
+        if (!sel) return;
+        const names = Object.keys(state.presets || {});
+        sel.innerHTML = `<option value="">保存済みから呼出...</option>` +
+          names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+      } catch {}
+    }
+
+    function savePreset() {
+      const input = byId("presetName");
+      const name = (input ? input.value : "").trim() || `レース_${new Date().toLocaleDateString("ja-JP")}`;
+      if (Object.prototype.hasOwnProperty.call(state.presets, name)) {
+        if (!confirm(`プリセット「${name}」はすでに存在します。上書きしますか？`)) return;
+      }
+      state.presets[name] = {
+        bias: [...state.bias],
+        horses: state.horses.map(h => ({ ...h })),
+        budget: state.budget,
+        betMode: state.betMode,
+        temp: state.temp
+      };
+      saveState();
+      renderPresets();
+      const sel = byId("presetSelect");
+      if (sel) sel.value = name;
+      alert(`プリセット「${name}」を保存しました。`);
+    }
+
+    function loadPreset() {
+      const sel = byId("presetSelect");
+      const name = sel ? sel.value : "";
+      if (!name || !state.presets[name]) return;
+      const pr = state.presets[name];
+      state = sanitizeState({
+        ...state,
+        bias: pr.bias,
+        horses: pr.horses,
+        budget: pr.budget,
+        betMode: pr.betMode,
+        temp: pr.temp
+      });
+      const input = byId("presetName");
+      if (input) input.value = name;
+      saveState();
+      syncBiasButtons();
+      render();
+    }
+
+    function deletePreset() {
+      const sel = byId("presetSelect");
+      const name = sel ? sel.value : "";
+      if (!name || !state.presets[name]) return;
+      if (!confirm(`プリセット「${name}」を削除しますか？`)) return;
+      delete state.presets[name];
+      saveState();
+      renderPresets();
+    }
+
+    function triggerJsonImport() {
+      const inp = byId("jsonInput");
+      if (inp) inp.click();
+    }
+
+    function exportJson() {
+      try {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "keiba_v43_backup.json";
+        a.click();
+      } catch {
+        alert("JSONの書き出しに失敗しました。");
+      }
+    }
+
+    function importJson(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.horses) || !parsed.horses.length) {
+            throw new Error("invalid");
+          }
+          const next = sanitizeState(parsed);
+          next.presets = { ...state.presets, ...next.presets };
+          state = next;
+          saveState();
+          syncBiasButtons();
+          renderPresets();
+          render();
+          alert("JSONを検証して復元しました。");
+        } catch {
+          alert("JSONファイルの形式が正しくありません。");
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = "";
+    }
+
+    function updateTemp() {
+      const el = byId("temp");
+      state.temp = el ? (Number(el.value) || 12) : 12;
+      saveState();
+      render();
+    }
+
+    function toggleBias(btn) {
+      const k = btn && btn.dataset ? btn.dataset.bias : "";
+      if (!VALID_BIASES.includes(k)) return;
+      state.bias = state.bias.includes(k) ? state.bias.filter(x => x !== k) : [...state.bias, k];
+      saveState();
+      syncBiasButtons();
+      render();
+    }
+
+    function syncBiasButtons() {
+      try {
+        document.querySelectorAll(".bias-btn").forEach(b => {
+          b.classList.toggle("active", state.bias.includes(b.dataset.bias));
+        });
+        const tempEl = byId("temp");
+        if (tempEl) tempEl.value = String(state.temp);
+        const modeEl = byId("betMode");
+        if (modeEl) modeEl.value = state.betMode;
+      } catch {}
+    }
+
+    function calcAdjusted(h) {
+      let s = h.base;
+      if (state.bias.includes("inner") && h.gate <= 3) s += 10;
+      if (state.bias.includes("outer") && h.gate >= 6) s += 10;
+      if (state.bias.includes("front") && (h.style === "逃げ" || h.style === "先行")) s += 10;
+      if (state.bias.includes("closer") && (h.style === "差し" || h.style === "追込")) s += 10;
+      return s;
+    }
+
+    function fillBulkSample() {
+      const ta = byId("bulkText");
+      if (!ta) return;
+      ta.value = [
+        "ドウデュース 5枠 差し 85点 2.8倍",
+        "タスティエーラ, 7, 先行, 78, 6.1",
+        "ソールオリエンス\t2枠\t追込\t76点\t9.4倍",
+        "プラダリア，1枠，先行，72，19.5"
+      ].join("\n");
+      setText("parseStatus", "例文を入力しました。「リストに追加取込」を押すと反映されます。");
+    }
+
+    function parseLineSmart(rawLine) {
+      const norm = normalizeFullWidth(rawLine);
+      if (!norm) return null;
+
+      const gateMatch = norm.match(/(?:^|[\s,])([1-8])\s*枠(?=$|[\s,])/) || norm.match(/(?:^|[\s,])枠\s*([1-8])(?=$|[\s,])/);
+      const styleMatch = norm.match(/(逃げ|先行|差し|追込)/);
+      const oddsMatch = norm.match(/(\d+(?:\.\d+)?)\s*倍/);
+      const baseMatch = norm.match(/(\d+(?:\.\d+)?)\s*点/);
+
+      const tokens = norm.split(/[,\t\s]+/).map(t => t.trim()).filter(Boolean);
+      if (!tokens.length) return null;
+
+      let gate = gateMatch ? Number(gateMatch[1]) : NaN;
+      let style = styleMatch ? styleMatch[1] : "";
+      let base = baseMatch ? Number(baseMatch[1]) : NaN;
+      let odds = oddsMatch ? Number(oddsMatch[1]) : NaN;
+
+      const plainNums = [];
+      let name = "";
+      for (const t of tokens) {
+        if (VALID_STYLES.includes(t)) {
+          if (!style) style = t;
+          continue;
+        }
+        if (/^[1-8]枠$|^枠[1-8]$/.test(t) || /^\d+(?:\.\d+)?点$/.test(t) || /^\d+(?:\.\d+)?倍$/.test(t)) {
+          continue;
+        }
+        if (/^\d+(?:\.\d+)?$/.test(t)) {
+          plainNums.push({ raw: t, val: Number(t) });
+          continue;
+        }
+        if (!name) name = t;
+      }
+
+      if (Number.isNaN(gate)) {
+        const gIdx = plainNums.findIndex(n => !n.raw.includes(".") && n.val >= 1 && n.val <= 8);
+        if (gIdx !== -1) {
+          gate = plainNums[gIdx].val;
+          plainNums.splice(gIdx, 1);
+        }
+      }
+
+      if (Number.isNaN(base)) {
+        const bIdx = plainNums.findIndex(n => n.val >= 0 && n.val <= 100 && (!n.raw.includes(".") || plainNums.length >= 2));
+        if (bIdx !== -1) {
+          base = plainNums[bIdx].val;
+          plainNums.splice(bIdx, 1);
+        }
+      }
+
+      if (Number.isNaN(odds) && plainNums.length) {
+        const decIdx = plainNums.findIndex(n => n.raw.includes("."));
+        const oIdx = decIdx !== -1 ? decIdx : 0;
+        odds = plainNums[oIdx].val;
+      }
+
+      if (!name || Number.isNaN(gate) || gate < 1 || gate > 8 || Number.isNaN(base) || Number.isNaN(odds) || odds <= 0) {
+        return null;
+      }
+      return {
+        id: Date.now() + Math.random(),
+        name,
+        gate,
+        style: VALID_STYLES.includes(style) ? style : "先行",
+        base: Math.max(0, Math.min(100, base)),
+        odds
+      };
+    }
+
+    function importBulk(replaceExisting) {
+      const ta = byId("bulkText");
+      const lines = (ta ? ta.value : "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      let skipped = 0;
+      lines.forEach(line => {
+        const item = parseLineSmart(line);
+        if (item) parsed.push(item);
+        else skipped++;
+      });
+      if (!parsed.length) {
+        setText("parseStatus", "取り込める行がありませんでした（馬名・枠・基礎点・オッズを確認してください）。");
+        return alert("取り込めるデータがありませんでした。");
+      }
+      state.horses = replaceExisting ? parsed : [...state.horses, ...parsed];
+      setText("parseStatus", `${parsed.length}頭を取り込みました（スキップ: ${skipped}行）。`);
+      saveState();
+      render();
+    }
+
+    function addHorse() {
+      const name = (byId("name")?.value || "").trim();
+      const gate = Number(byId("gate")?.value || 1);
+      const style = byId("style")?.value || "先行";
+      const base = Number(byId("baseScore")?.value);
+      const odds = Number(byId("odds")?.value);
+      if (!name || Number.isNaN(base) || Number.isNaN(odds) || odds <= 0) return alert("入力を確認してください");
+      state.horses.push({ id: Date.now(), name, gate, style, base: Math.max(0, Math.min(100, base)), odds });
+      if (byId("name")) byId("name").value = "";
+      saveState();
+      render();
+    }
+
+    function removeHorse(id) {
+      if (!confirm("この出走馬を削除しますか？")) return;
+      state.horses = state.horses.filter(h => h.id !== id);
+      if (!state.horses.length) state.horses = DEFAULT_HORSES.map(h => ({ ...h }));
+      saveState();
+      render();
+    }
+
+    function resetDemo() {
+      if (!confirm("出走馬・バイアス・予算をサンプルに戻しますか？（ログとプリセットは保持されます）")) return;
+      state = { ...state, bias: [], horses: DEFAULT_HORSES.map(h => ({ ...h })), budget: 3000, betMode: "evOnly", temp: 12 };
+      saveState();
+      syncBiasButtons();
+      render();
+    }
+
+    function allocate100(items, budget) {
+      if (!items.length) return [];
+      const units = Math.floor(budget / 100);
+      const totalW = items.reduce((s, x) => s + x.weight, 0) || 1;
+      const alloc = items.map(x => Math.max(1, Math.floor((units * x.weight) / totalW)) * 100);
+      let diff = budget - alloc.reduce((s, v) => s + v, 0);
+      let i = 0;
+      while (diff !== 0 && i < 500) {
+        if (diff > 0) {
+          alloc[i % alloc.length] += 100;
+          diff -= 100;
+        } else {
+          const idx = alloc.findIndex(v => v >= 200);
+          if (idx === -1) break;
+          alloc[idx] -= 100;
+          diff += 100;
+        }
+        i++;
+      }
+      return alloc;
+    }
+
+    function renderBudget(scored) {
+      try {
+        const budget = Math.max(300, Number(byId("budget")?.value || state.budget) || 3000);
+        const mode = byId("betMode")?.value || state.betMode || "evOnly";
+        state.budget = budget;
+        state.betMode = mode;
+
+        if (mode === "evOnly") {
+          const targets = scored.filter(h => h.ev >= 1.0).slice(0, 3);
+          if (!targets.length) {
+            setHtml("budgetResult", `<span class="badge badge-warn">見送り推奨</span> 期待値1.0以上の馬がないため、今回は投資0円を推奨します。`);
+            return;
+          }
+          const alloc = allocate100(targets.map(h => ({ weight: Math.max(0.1, h.ev - 0.8) })), budget);
+          setHtml("budgetResult", targets.map((h, i) => `<div>・${escapeHtml(h.name)}（EV ${h.ev.toFixed(2)} / ${h.odds.toFixed(1)}倍）：<strong>${alloc[i].toLocaleString()}円</strong></div>`).join(""));
+          return;
+        }
+
+        if (mode === "axisFlow") {
+          const top3 = scored.slice(0, 3);
+          if (top3.length < 3) return;
+          const axisBudget = Math.max(100, Math.round((budget * 0.5) / 100) * 100);
+          const rem = Math.max(200, budget - axisBudget);
+          const flowAlloc = allocate100(top3.slice(1).map(h => ({ weight: 1 / Math.max(1.1, h.odds) })), rem);
+          setHtml("budgetResult", [
+            `<div>・本命軸 ${escapeHtml(top3[0].name)}（単勝/複勝目安）：<strong>${axisBudget.toLocaleString()}円</strong></div>`,
+            `<div>・相手流し ${escapeHtml(top3[1].name)}：<strong>${flowAlloc[0].toLocaleString()}円</strong></div>`,
+            `<div>・相手流し ${escapeHtml(top3[2].name)}：<strong>${flowAlloc[1].toLocaleString()}円</strong></div>`
+          ].join(""));
+          return;
+        }
+
+        const top3 = scored.slice(0, 3);
+        const alloc = allocate100(top3.map(h => ({ weight: 1 / Math.max(1.1, h.odds) })), budget);
+        setHtml("budgetResult", top3.map((h, i) => `<div>・${escapeHtml(h.name)}（${h.odds.toFixed(1)}倍）：<strong>${alloc[i].toLocaleString()}円</strong>（目安 ${Math.round(alloc[i] * h.odds).toLocaleString()}円）</div>`).join(""));
+      } catch (e) {
+        setHtml("budgetResult", `<span class="badge badge-warn">表示復旧中</span> 資金配分の描画で一部エラーを回避しました。`);
+      }
+    }
+
+    function addLog() {
+      const date = (byId("logDate")?.value || "").trim() || todayStr();
+      const race = (byId("raceName")?.value || "").trim() || "名称未設定レース";
+      const invest = Math.max(0, Number(byId("logInvest")?.value) || 0);
+      const ret = Math.max(0, Number(byId("logReturn")?.value) || 0);
+      const memo = (byId("logMemo")?.value || "").trim();
+      state.logs.unshift({ id: Date.now(), date, race, invest, ret, memo });
+      if (byId("raceName")) byId("raceName").value = "";
+      if (byId("logMemo")) byId("logMemo").value = "";
+      saveState();
+      renderLogs();
+    }
+
+    function removeLog(id) {
+      if (!confirm("この収支ログを削除しますか？")) return;
+      state.logs = state.logs.filter(l => l.id !== id);
+      saveState();
+      renderLogs();
+    }
+
+    function clearLogs() {
+      if (!confirm("収支ログをすべて削除しますか？")) return;
+      state.logs = [];
+      saveState();
+      renderLogs();
+    }
+
+    function exportCsv() {
+      try {
+        const rows = [["日付", "レース", "投資", "払戻", "損益", "メモ"]];
+        state.logs.forEach(l => rows.push([l.date, l.race, l.invest, l.ret, l.ret - l.invest, l.memo]));
+        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "keiba_logs_v43.csv";
+        a.click();
+      } catch {
+        alert("CSVの書き出しに失敗しました。");
+      }
+    }
+
+    function renderLogs() {
+      try {
+        const logs = Array.isArray(state.logs) ? state.logs : [];
+        const totalInv = logs.reduce((s, l) => s + (Number(l.invest) || 0), 0);
+        const totalRet = logs.reduce((s, l) => s + (Number(l.ret) || 0), 0);
+        const profit = totalRet - totalInv;
+        const roi = totalInv > 0 ? ((totalRet / totalInv) * 100).toFixed(1) : "0.0";
+
+        setText("kpiInvest", `${totalInv.toLocaleString()}円`);
+        setText("kpiReturn", `${totalRet.toLocaleString()}円`);
+        setText("kpiProfit", `${profit >= 0 ? "+" : ""}${profit.toLocaleString()}円`);
+        setText("kpiRoi", `${roi}%`);
+
+        setHtml("logBody", logs.length
+          ? logs.map(l => {
+              const inv = Number(l.invest) || 0;
+              const ret = Number(l.ret) || 0;
+              const p = ret - inv;
+              return `<tr>
+                <td>${escapeHtml(l.date)}</td>
+                <td class="name">${escapeHtml(l.race)}</td>
+                <td>${inv.toLocaleString()}円</td>
+                <td>${ret.toLocaleString()}円</td>
+                <td><span class="badge ${p >= 0 ? "badge-good" : "badge-bad"}">${p >= 0 ? "+" : ""}${p.toLocaleString()}円</span></td>
+                <td style="text-align:left;">${escapeHtml(l.memo || "-")}</td>
+                <td><button class="btn-sub" type="button" style="min-height:30px;padding:4px 8px;" onclick="removeLog(${Number(l.id)})">削除</button></td>
+              </tr>`;
+            }).join("")
+          : `<tr><td colspan="7" style="color:var(--muted);">まだ履歴はありません</td></tr>`);
+      } catch {
+        setHtml("logBody", `<tr><td colspan="7" style="color:var(--muted);">ログ描画でエラーを回避しました</td></tr>`);
+      }
+    }
+
+    function render() {
+      const budgetEl = byId("budget");
+      if (budgetEl) budgetEl.value = String(state.budget);
+
+      let scored = [];
+      try {
+        const horses = Array.isArray(state.horses) && state.horses.length ? state.horses : DEFAULT_HORSES;
+        const temp = Math.max(4, Number(state.temp) || 12);
+        scored = horses.map(h => ({ ...h, adj: calcAdjusted(h) }));
+        const maxAdj = Math.max(...scored.map(h => h.adj));
+        const exps = scored.map(h => Math.exp((h.adj - maxAdj) / temp));
+        const expSum = exps.reduce((s, v) => s + v, 0) || 1;
+
+        scored.forEach((h, i) => {
+          h.winProb = exps[i] / expSum;
+          h.placeProb = Math.min(0.92, h.winProb * 2.35);
+          h.ev = h.winProb * h.odds;
+        });
+        scored.sort((a, b) => b.adj - a.adj);
+
+        const hasValue = scored.some(h => h.ev >= 1.0);
+        const verdict = byId("verdictBadge");
+        if (verdict) {
+          verdict.textContent = hasValue ? "勝負可（EV1.0以上あり）" : "見送り推奨";
+          verdict.className = `badge ${hasValue ? "badge-good" : "badge-warn"}`;
+        }
+
+        const marks = ["◎", "○", "▲", "△", "☆"];
+        setHtml("tableBody", scored.map((h, i) => `
+          <tr>
+            <td><strong>${marks[i] || ""}</strong></td>
+            <td class="name">${escapeHtml(h.name)}</td>
+            <td>${h.gate}枠</td>
+            <td>${escapeHtml(h.style)}</td>
+            <td>${h.base}</td>
+            <td><strong>${h.adj}</strong></td>
+            <td>${(h.winProb * 100).toFixed(1)}%</td>
+            <td>${(h.placeProb * 100).toFixed(1)}%</td>
+            <td>${Number(h.odds).toFixed(1)}</td>
+            <td><span class="badge ${h.ev >= 1.0 ? "badge-good" : "badge-bad"}">${h.ev.toFixed(2)}</span></td>
+            <td><button class="btn-sub" type="button" style="min-height:30px;padding:4px 8px;" onclick="removeHorse(${Number(h.id)})">削除</button></td>
+          </tr>
+        `).join(""));
+      } catch {
+        setHtml("tableBody", `<tr><td colspan="11" style="color:var(--muted);">ランキング描画でエラーを回避しました</td></tr>`);
+      }
+
+      renderBudget(scored);
+      renderLogs();
+    }
+
+    try {
+      const logDateEl = byId("logDate");
+      if (logDateEl && !logDateEl.value) logDateEl.value = todayStr();
+      syncBiasButtons();
+      renderPresets();
+      render();
+    } catch (e) {
+      showHealth("初期化中にエラーを検知しましたが、表示は継続しています。");
+    }
+  </script>
+</body>
+</html>
